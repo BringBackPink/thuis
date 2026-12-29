@@ -398,7 +398,7 @@ const seizoen=(d=new Date())=>{const m=d.getMonth();return m===11?[d.getFullYear
 const PERIODE={dag:()=>'d'+iso(),week:()=>'w'+weekCode(),maand:()=>'m'+iso().slice(0,7),seizoen:()=>'s'+seizoen().join('-'),eens:()=>'eens'};
 const nieuwId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const slug=t=>t.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-const leeg=()=>({klaar:false,sinds:iso(),mensen:[],dieren:[],af:{},wie:{},dag:{},weg:[],eigen:[],rustig:'',dump:[],aff:true,menu:{},recept:{},lijst:[],vast:[],agenda:[],agendaOp:{},affEigen:[],kleur:'',weektaken:'',top:{},habits:true,gewoontes:[],gw:{},sporten:true,sport:[],sportAf:{},huisV:'',huisData:null,code:'',gezien:{},wieHuis:{}});
+const leeg=()=>({klaar:false,sinds:iso(),mensen:[],dieren:[],af:{},wie:{},dag:{},weg:[],eigen:[],rustig:'',dump:[],aff:true,menu:{},recept:{},lijst:[],vast:[],agenda:[],agendaOp:{},affEigen:[],kleur:'',weektaken:'',top:{},habits:true,gewoontes:[],gw:{},sporten:true,sport:[],sportAf:{},huisV:'',huisData:null,gezien:{},wieHuis:{}});
 let S,tab='vandaag',open=null,filter='',dichtOpen={},timer,laatsteDag=iso(),bewerkGroep='ochtend',dumpOpen=null,dumpAlles=false,menuWeek=0,menuOpen=null,agPlak=false,topKies=false,habitErbij=false,sportPlak=false,sportTekst='',sportWie='',sportOpen={},vorm={sport:'',training:'',dagen:[],min:45,keer:2,w:''},agWie="",agTekst="";
 try{S=Object.assign(leeg(),JSON.parse(localStorage.getItem(SLEUTEL)||'{}'))}catch(e){S=leeg()}
 function bewaar(){
@@ -721,7 +721,7 @@ const schakel=(t,k)=>el('div',{cls:'rij',style:'justify-content:space-between;ma
 const inpak=x=>'RUSTINHUIS1:'+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(x))));
 function terugBlok(){const terug=el('textarea',{cls:'veld top','aria-label':'Reservekopie plakken',placeholder:'Plak hier de kopie'});
   return[terug,el('div',{cls:'rij top'},knop('Zet kopie terug',()=>{try{const x=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(terug.value.split('RUSTINHUIS1:')[1].trim()),c=>c.charCodeAt(0))));if(!Array.isArray(x.mensen))throw 0;const voor=JSON.stringify(S);doe(()=>S=Object.assign(leeg(),x));meld('Alles staat er weer',voor)}catch(e){meld('Dit is geen hele kopie. Plak alles, vanaf RUSTINHUIS1:')}}))]}
-// Slotje: de gegevens van het huishouden staan vergrendeld in dit bestand en gaan open met de huiscode
+// Slotje: de gegevens van het huishouden staan vergrendeld in dit bestand en gaan open met het wachtwoord
 async function ontgrendel(code){
   const u=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),[z,i,d]=HUIS.split('.').map(u),e=new TextEncoder();
   const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:z,iterations:600000},await crypto.subtle.importKey('raw',e.encode(code.toLowerCase().replace(/[^a-z0-9]/g,'')),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['decrypt']);
@@ -730,7 +730,7 @@ function zetBasis(h){ // de keuzes van dit huishouden over de basis heen
   if(h.kleur)INSTELLINGEN.kleur=h.kleur;if(h.eigenKleuren)INSTELLINGEN.eigenKleuren=h.eigenKleuren;if(h.weektaken)INSTELLINGEN.weektaken=h.weektaken;
   for(const k in h.taken||{})if(k==='dieren')Object.assign(TAKEN.dieren,h.taken.dieren);else TAKEN[k]=h.taken[k];
   if(h.maaltijden?.length)MAALTIJDEN.splice(0,99,...h.maaltijden);if(Array.isArray(h.affirmaties)&&h.affirmaties.length)AFFIRMATIES.splice(0,999,...h.affirmaties)}
-function neem(h,code){ // nieuw of bijgewerkt bestand: vul aan, en laat staan wat iemand zelf veranderde
+function neem(h){ // nieuw of bijgewerkt bestand: vul aan, en laat staan wat iemand zelf veranderde
   zetBasis(h);const eerst=!S.klaar,nieuw=k=>{if(S.gezien[k])return false;return S.gezien[k]=1},id=n=>S.mensen.find(m=>m.n.trim().toLowerCase()===(n||'').trim().toLowerCase())?.id||'';
   h.mensen.forEach(m=>{if(nieuw('mens:'+m.naam)&&!id(m.naam))S.mensen.push({id:'m-'+slug(m.naam),n:m.naam,kind:!!m.kind})});
   (h.dieren||[]).forEach(d=>{if(nieuw('dier:'+d.naam)&&!S.dieren.some(x=>x.n===d.naam))S.dieren.push({id:'d-'+slug(d.naam),n:d.naam,soort:d.soort})});
@@ -739,25 +739,30 @@ function neem(h,code){ // nieuw of bijgewerkt bestand: vul aan, en laat staan wa
   (h.habits||[]).forEach(x=>{if(nieuw('habit:'+x.tekst+(x.wie||'')))S.gewoontes.push({id:'h-'+slug(x.tekst+' '+(x.wie||'')),t:x.tekst,w:id(x.wie),...(x.glazen?{glas:x.glazen}:{})})});
   (h.sport||[]).forEach(x=>{const w=id(x.wie);S.sport=S.sport.filter(q=>!(q.b&&q.w===w)).concat(leesSport(x.regels.join('\n'),w).uit.map((q,n)=>({...q,id:'s-'+slug([w,q.sport,q.training,n].join(' '))})))});
   (h.agenda||[]).forEach(x=>{const w=id(x.wie);S.agenda=S.agenda.filter(q=>!(q.b&&q.w===w&&q.d>=iso())).concat(leesAgenda(x.regels.join('\n'),w).uit);S.agendaOp[w||'allen']=Date.parse(h.gemaakt)||Date.now()});
-  S.huisV=HUIS.slice(0,24);S.huisData=h;S.code=code.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-');bewaar()}
-function slotScherm(fout){
-  const v=el('input',{cls:'veld',id:'huiscode',placeholder:'Bijvoorbeeld bamo-tilu-rose-fina','aria-label':'Huiscode',autocomplete:'off',autocapitalize:'none',spellcheck:false,onkeydown(e){if(e.key==='Enter')ga()}});
-  const ga=async()=>{const c=v.value.trim();if(!c)return v.focus();await opensluit(c,true)};
-  $('nav').style.display='none';
-  $('app').replaceChildren(el('header',{cls:'wereld'},el('div',{},el('h1',{},'Welkom thuis'),el('p',{},'Jullie dashboard is op slot'))),el('div',{cls:'start'},el('section',{cls:'kaart'},el('h2',{},'Vul jullie huiscode in'),el('p',{},'Je kreeg hem van Claude, of van degene die dit dashboard maakte. Op dit apparaat is het maar één keer nodig.'),
-    el('div',{cls:'rij top'},v,knop('Open',ga,'vol')),fout?el('p',{cls:'top',role:'alert'},fout):null)))}
-async function opensluit(code,getypt){
-  if(!globalThis.crypto?.subtle)return slotScherm('Open het dashboard via de link die begint met https.');
-  let h;try{h=await ontgrendel(code)}catch(e){return slotScherm(getypt?'Deze code past niet. Kijk of je hem precies hebt overgenomen.':'De code in deze link past niet. Typ of plak de huiscode hier.')}
-  neem(h,code);tab='vandaag';teken();scrollTo(0,0)}
-async function begin(){
+  S.huisV=HUIS.slice(0,24);S.huisData=h;delete S.code;bewaar()}
+// Het wachtwoord zelf wordt nergens bewaard. Alleen als iemand dat aanvinkt, blijft dit apparaat open tot er een nieuw bestand is.
+const OPEN=SLEUTEL+'.open',ditBestand=HUIS.slice(0,24);let opSlot=!!HUIS;
+const onthouden=v=>{try{if(v===undefined)return localStorage.getItem(OPEN)===ditBestand;v?localStorage.setItem(OPEN,ditBestand):localStorage.removeItem(OPEN)}catch(e){}return false};
+function slotScherm(){
+  opSlot=true;zetKleur();$('nav').style.display='none';
+  const v=el('input',{cls:'veld',id:'wachtwoord',type:'password',name:'password','aria-label':'Wachtwoord',autocomplete:'current-password',autocapitalize:'none',spellcheck:false}),fout=el('p',{cls:'top',role:'alert'}),
+    vink=el('input',{type:'checkbox',id:'onthoud',style:'width:22px;height:22px;flex:none;accent-color:var(--accent)'}),
+    toon=knop('Laat zien',()=>{const p=v.type==='password';v.type=p?'text':'password';toon.textContent=p?'Verberg':'Laat zien';v.focus()},'stil'),
+    open=el('button',{type:'submit',cls:'knop vol'},'Open');
+  const ga=async e=>{e.preventDefault();if(!v.value.trim())return v.focus();
+    if(!globalThis.crypto?.subtle){fout.textContent='Open het dashboard via de link die begint met https.';return}
+    open.disabled=true;open.textContent='Even kijken...';let h;try{h=await ontgrendel(v.value)}catch(x){fout.textContent='Dit wachtwoord past niet. Kijk of je het precies hebt overgenomen.';open.disabled=false;open.textContent='Open';v.focus();return}
+    onthouden(vink.checked);opSlot=false;if(S.klaar&&S.huisV===ditBestand&&S.huisData)zetBasis(S.huisData);else neem(h);tab='vandaag';teken();scrollTo(0,0)};
+  $('app').replaceChildren(el('header',{cls:THEMAS[themaNu()]?'wereld':''},el('div',{},el('h1',{},'Welkom thuis'),el('p',{},'Dit dashboard is op slot'))),el('div',{cls:'start'},el('form',{cls:'kaart',onsubmit:ga},el('h2',{},'Vul het wachtwoord in'),
+    el('div',{cls:'rij top'},v,toon),el('label',{cls:'rij top',style:'cursor:pointer;min-height:44px;flex-wrap:nowrap'},vink,el('span',{},'Onthoud op dit apparaat')),el('div',{cls:'rij top'},open),fout)))}
+function begin(){
   if(!HUIS)return teken();
-  if(S.klaar&&S.huisV===HUIS.slice(0,24)&&S.huisData){zetBasis(S.huisData);return teken()}
-  if(S.klaar&&S.huisData)zetBasis(S.huisData);
-  zetKleur();let c='';try{c=decodeURIComponent(location.hash.slice(1))}catch(e){}
-  c=c||S.code;if(!c)return slotScherm();
-  $('app').replaceChildren(el('p',{cls:'zacht',style:'text-align:center;padding:40px 0'},'Even openen...'));$('nav').style.display='none';await opensluit(c)}
-function deelHuis(){if(HUIS&&S.code)return deelTekst('Ons huisdashboard. Open deze link en zet hem op je beginscherm:\n'+location.origin+location.pathname+'#'+S.code+'\n\nVraagt hij om een huiscode? Dat is '+S.code+'\nStuur dit bericht alleen naar wie hier woont.');
+  if(location.hash)history.replaceState(null,'',location.pathname+location.search); // een oude link met code opent niets meer
+  if(S.code){delete S.code;bewaar()}
+  if(S.klaar&&S.huisV===ditBestand&&S.huisData&&onthouden()){opSlot=false;zetBasis(S.huisData);return teken()}
+  if(S.klaar&&S.huisData)zetBasis(S.huisData);slotScherm()}
+function slotKaart(){return HUIS?el('section',{cls:'kaart'},el('h2',{},'Wachtwoord'),el('p',{},onthouden()?'Dit apparaat onthoudt dat je het wachtwoord hebt ingevuld. Zet je het op slot, dan wordt het weer gevraagd.':'Bij het openen wordt om het wachtwoord gevraagd.'),el('div',{cls:'rij top'},knop('Zet op slot',()=>{onthouden(false);location.reload()}))):null}
+function deelHuis(){if(HUIS)return deelTekst('Ons huisdashboard. Open deze link en zet hem op je beginscherm:\n'+location.origin+location.pathname+'\n\nHij vraagt om een wachtwoord. Dat krijg je apart van mij.');
   const x={...S,dump:[],concept:'',agenda:[],agendaOp:{},gewoontes:[],gw:{},top:{},sport:[],sportAf:{}},net=location.protocol.startsWith('http');
   deelTekst((net?'Open ons huisdashboard en zet het op je beginscherm:\n'+location.origin+location.pathname+'\n\n':'')+'Open daarna het dashboard, plak dit hele bericht onder "Heb je een kopie?" en tik op Zet kopie terug.\n\n'+inpak(x))}
 // Een thema kiezen, zonder te wissen wat al getypt is
@@ -780,15 +785,15 @@ function huis(){
       S.weg.length?knop('Haal weggehaalde taken terug',()=>doe(()=>S.weg=[]),'stil'):null),
     el('section',{cls:'kaart'},el('h2',{},'Voorkeuren'),el('p',{cls:'zacht',style:'margin-bottom:6px'},'Wekelijkse taken'),el('div',{cls:'rij',style:'margin-bottom:14px'},[['dagen','Per dag'],['lijst','In één lijst']].map(([k,n])=>knop(n,()=>doe(()=>S.weektaken=k),(eenLijst()?'lijst':'dagen')===k?'aan':'')),el('p',{cls:'zacht',style:'width:100%;font-size:14px'},'Werk je in wisselende diensten? Dan is één lijst vaak het fijnst.')),schakel('Elke dag een affirmatie','aff'),schakel('Mijn habits bijhouden','habits'),schakel('Een pagina voor sport','sporten'),
       S.aff?el('div',{},toevoeg('Je eigen affirmatie',t=>S.affEigen.push(t),'aff'),S.affEigen.map(a=>el('div',{cls:'rij'},el('span',{style:'flex:1'},a),el('button',{type:'button',cls:'meer','aria-label':'Haal affirmatie weg',onclick:()=>doe(()=>S.affEigen=S.affEigen.filter(x=>x!==a))},'×')))):null),
-    S.mensen.length>1?el('section',{cls:'kaart'},el('h2',{},'Deel met een huisgenoot'),el('p',{},HUIS?'Je stuurt de link met de huiscode. Je huisgenoot ziet dan het dashboard zoals Claude het maakte. Wat je later zelf hebt aangepast, gaat niet mee. Daarna houdt elk apparaat zijn eigen vinkjes bij.':'Je stuurt de link met jullie namen, dieren, taken, weekmenu en boodschappen. Je mental load dump, top 3, habits, sport en agenda gaan niet mee. Daarna houdt elk apparaat zijn eigen vinkjes bij.'),el('div',{cls:'rij top'},knop('Deel ons dashboard',deelHuis))):null,
-    el('section',{cls:'kaart'},el('h2',{},'Reservekopie'),el('p',{},'Alles staat alleen op dit apparaat. Bewaar af en toe een kopie in je notities. Je mental load dump, habits, sport en agenda zitten er ook in.'),
+    S.mensen.length>1?el('section',{cls:'kaart'},el('h2',{},'Deel met een huisgenoot'),el('p',{},HUIS?'Je stuurt de link, zonder het wachtwoord. Geef dat apart door. Je huisgenoot ziet dan het dashboard zoals Claude het maakte. Wat je later zelf hebt aangepast, gaat niet mee. Daarna houdt elk apparaat zijn eigen vinkjes bij.':'Je stuurt de link met jullie namen, dieren, taken, weekmenu en boodschappen. Je mental load dump, top 3, habits, sport en agenda gaan niet mee. Daarna houdt elk apparaat zijn eigen vinkjes bij.'),el('div',{cls:'rij top'},knop('Deel ons dashboard',deelHuis))):null,
+    slotKaart(),el('section',{cls:'kaart'},el('h2',{},'Reservekopie'),el('p',{},'Alles staat alleen op dit apparaat. Bewaar af en toe een kopie in je notities. Je mental load dump, habits, sport en agenda zitten er ook in.'),
       el('div',{cls:'rij top'},knop('Kopieer mijn huis',()=>kopieer(inpak(S),'Gekopieerd. Plak hem in je notities'))),terugBlok())))}
 
 function zetKleur(){
   const k=themaNu(),wortel=document.documentElement;wortel.dataset.kleur=k;wortel.classList.toggle('w',!!THEMAS[k]);laadLetter(k);if(THEMAS[k]){wortel.style.setProperty('--decor',achtergrond(k));wortel.style.setProperty('--icoon',uri(icoonVan(k)));wortel.style.setProperty('--boeket',uri(boeket(k)));wortel.style.setProperty('--letter',THEMAS[k][3]+', Georgia, serif')}
   for(const n of ['bg','kaart','tekst','zacht','accent','opAccent','vlak1','vlak2','vlak3','lijn'])k==='eigen'&&INSTELLINGEN.eigenKleuren[n]?wortel.style.setProperty('--'+n,INSTELLINGEN.eigenKleuren[n]):wortel.style.removeProperty('--'+n)}
 function teken(){
-  zetKleur();const k=themaNu();
+  if(opSlot)return;zetKleur();const k=themaNu();
   const u=new Date().getHours(),groet=u<6?'Goedenacht':u<12?'Goedemorgen':u<18?'Goedemiddag':'Goedenavond';
   document.title=INSTELLINGEN.titel;
   const naam=S.mensen.length===1&&S.mensen[0].n.trim()?', '+S.mensen[0].n.trim():'';
@@ -796,13 +801,13 @@ function teken(){
     ...[S.klaar?{vandaag,week,later,eten,sport:sportPagina,huis}[tab]():start()].flat()].filter(Boolean));
   $('nav').hidden=!S.klaar;$('nav').style.display=S.klaar?'':'none';
   $('nav').replaceChildren(...[['vandaag','Vandaag'],['week','Week'],['later','Maand'],['eten','Eten'],...(S.sporten?[['sport','Sport']]:[]),['huis','Ons huis']].map(([id,n])=>el('button',{type:'button',...(tab===id?{'aria-current':'page'}:{}),onclick(){tab=id;open=null;teken();scrollTo(0,0)}},id==='huis'&&S.mensen.length===1?'Mijn huis':n)))}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&laatsteDag!==iso()){laatsteDag=iso();dichtOpen={};teken()}});
+let wegSinds=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)wegSinds=Date.now();else if(HUIS&&!opSlot&&!onthouden()&&wegSinds&&Date.now()-wegSinds>18e5)return location.reload();if(!document.hidden&&laatsteDag!==iso()){laatsteDag=iso();dichtOpen={};teken()}});
 begin();
 </script>
 <script type="text/plain">/*BOUW-BEGIN*/
 // Bouwhulp voor Claude. Gebruik:
-//   node bouw.js maak basis-dashboard.html huis.json index.html [huiscode]
-//   node bouw.js open index.html huiscode huis.json
+//   node bouw.js maak basis-dashboard.html huis.json index.html [wachtwoord]
+//   node bouw.js open index.html wachtwoord huis.json
 const fs=require('fs'),{webcrypto:C}=require('crypto'),[,,doe,...a]=process.argv,enc=new TextEncoder(),b64=u=>Buffer.from(u).toString('base64'),un=t=>new Uint8Array(Buffer.from(t,'base64'));
 const schoon=c=>c.toLowerCase().replace(/[^a-z0-9]/g,'');
 const sleutel=async(code,zout)=>C.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:zout,iterations:600000},await C.subtle.importKey('raw',enc.encode(schoon(code)),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
@@ -832,17 +837,17 @@ function kijkNa(h,basis){
   return f}
 (async()=>{
   if(doe==='maak'){
-    const[bron,json,uit,oud]=a;if(!bron||!json||!uit)stop('Gebruik: node bouw.js maak basis-dashboard.html huis.json index.html [huiscode]');
+    const[bron,json,uit,oud]=a;if(!bron||!json||!uit)stop('Gebruik: node bouw.js maak basis-dashboard.html huis.json index.html [wachtwoord]');
     let h,b=fs.readFileSync(bron,'utf8');try{h=JSON.parse(fs.readFileSync(json,'utf8'))}catch(e){stop('huis.json is geen geldige JSON: '+e.message)}
     if(!/const HUIS='[^']*'/.test(b))stop(bron+' is niet het basisdashboard');
     const f=kijkNa(h,b);if(f.length)stop('Los dit eerst op in huis.json:\n- '+f.join('\n- '));
-    if(oud&&schoon(oud).length<12)stop('Deze huiscode is te kort. Laat hem weg, dan maak ik een nieuwe');
+    if(oud&&schoon(oud).length<12)stop('Dit wachtwoord is te kort. Laat het weg, dan maak ik een nieuwe');
     h.gemaakt=new Date().toISOString();const code=oud||nieuweCode(),t=JSON.stringify(h),slot=await vergrendel(t,code);if(await ontgrendel(slot,code)!==t)stop('Vergrendelen mislukt');
     fs.writeFileSync(uit,b.replace(/const HUIS='[^']*'/,"const HUIS='"+slot+"'"));
-    console.log('Gelukt: '+uit+' is klaar en vergrendeld.\nHUISCODE: '+code+'\nLink na het online zetten: https://GEBRUIKERSNAAM.github.io/thuis/#'+code)
+    console.log('Gelukt: '+uit+' is klaar en vergrendeld.\nWACHTWOORD: '+code+'\nLink na het online zetten: https://GEBRUIKERSNAAM.github.io/thuis/')
   }else if(doe==='open'){
     const[bron,code,uit]=a,m=fs.readFileSync(bron,'utf8').match(/const HUIS='([^']+)'/);if(!m)stop('In dit bestand staan geen gegevens');
-    let t;try{t=await ontgrendel(m[1],code)}catch(e){stop('Deze huiscode past niet bij dit bestand')}
+    let t;try{t=await ontgrendel(m[1],code)}catch(e){stop('Dit wachtwoord past niet bij dit bestand')}
     fs.writeFileSync(uit,JSON.stringify(JSON.parse(t),null,2));console.log('Gelukt: de gegevens staan in '+uit)
   }else stop('Kies maak of open')
 })();
